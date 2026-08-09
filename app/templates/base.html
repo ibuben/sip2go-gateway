@@ -13,6 +13,13 @@
       <p>{{ t('header.subtitle') }}</p>
     </header>
     {% block content %}{% endblock %}
+    <footer class="site-footer">
+      <p>
+        © 2026 eXUnity LAB ·
+        <a href="https://github.com/ibuben/sip2go-gateway" rel="noopener noreferrer" target="_blank">{{ t('footer.source') }}</a>
+        ({{ t('footer.license') }})
+      </p>
+    </footer>
   </div>
   <div id="toast" class="toast"></div>
   {% block scripts %}{% endblock %}

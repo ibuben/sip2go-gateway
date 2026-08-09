@@ -95,6 +95,8 @@ Copyright (C) 2026 eXUnity LAB.
 
 Разработано в **eXUnity LAB** в 2026 году.
 
+Репозиторий исходников: [github.com/ibuben/sip2go-gateway](https://github.com/ibuben/sip2go-gateway)
+
 Эта программа — свободное ПО: вы можете распространять и/или изменять её на условиях [GNU Affero General Public License](LICENSE) версии 3 (или любой более поздней), опубликованной Free Software Foundation.
 
 Программа распространяется в надежде, что она будет полезна, но БЕЗ КАКИХ-ЛИБО ГАРАНТИЙ; даже без подразумеваемых гарантий КОММЕРЧЕСКОЙ ЦЕННОСТИ или ПРИГОДНОСТИ ДЛЯ КОНКРЕТНОЙ ЦЕЛИ. Подробности — в тексте GNU Affero General Public License.

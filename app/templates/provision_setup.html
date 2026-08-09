@@ -16,6 +16,13 @@
       justify-content: center;
       padding: 24px;
     }
+    .source {
+      margin-top: 1.5rem;
+      font-size: 0.75rem;
+      color: #8aa0ad;
+      text-align: center;
+    }
+    .source a { color: #7eb8ff; }
     .card {
       max-width: 420px;
       width: 100%;
@@ -55,6 +62,9 @@
     <h1>Invalid link</h1>
     <p class="error">Setup code is missing. Generate a new QR or link in the SIP2GO configurator.</p>
     {% endif %}
+    <p class="source">
+      <a href="https://github.com/ibuben/sip2go-gateway" rel="noopener noreferrer" target="_blank">Source code (AGPL-3.0)</a>
+    </p>
   </div>
 </body>
 </html>

@@ -1,6 +1,8 @@
 {
   "meta.title": "SIP2GO — Configurator",
   "header.subtitle": "SIP server → mobile gateway (TLS + Opus)",
+  "footer.source": "Source code",
+  "footer.license": "AGPL-3.0",
   "lang.label": "Language",
   "lang.system": "Default",
   "lang.en": "English",
