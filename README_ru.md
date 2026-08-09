@@ -1,4 +1,4 @@
-# SIP2GO
+# sip2go-gateway
 
 Шлюз **SIP-сервер → мобильное приложение**: SIP/RTP на стороне SIP-сервера, дальше — **WSS (TLS) + Opus**.
 
