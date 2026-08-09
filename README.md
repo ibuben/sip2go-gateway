@@ -1,4 +1,4 @@
-# SIP2GO
+# sip2go-gateway
 
 **SIP server → mobile app** gateway: SIP/RTP toward the SIP server, then **WSS (TLS) + Opus** to the phone.
 
