@@ -1,0 +1,701 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('meta.title') }}{% endblock %}
+
+{% block content %}
+<nav class="tabs" role="tablist" aria-label="{{ t('tabs.aria') }}">
+  <button type="button" class="tab-btn active" data-tab="devices" role="tab" aria-selected="true" aria-controls="tab-devices">
+    {{ t('tabs.devices') }}
+  </button>
+  <button type="button" class="tab-btn" data-tab="server" role="tab" aria-selected="false" aria-controls="tab-server">
+    {{ t('tabs.server') }}
+  </button>
+  <button type="button" class="tab-btn" data-tab="app" role="tab" aria-selected="false" aria-controls="tab-app">
+    {{ t('tabs.app') }}
+  </button>
+</nav>
+
+<section id="tab-devices" class="tab-panel" role="tabpanel">
+  <p class="tab-lead">{{ t('devices.lead') }}</p>
+
+  <div class="card">
+    <h2>{{ t('devices.new_title') }}</h2>
+    <form id="add-form" class="form-grid">
+      <label>
+        {{ t('devices.endpoint_label') }}
+        <input name="endpoint_number" required inputmode="numeric" pattern="[0-9]+" title="{{ t('devices.endpoint_title') }}">
+      </label>
+      <label>
+        {{ t('devices.name_label') }}
+        <input name="name">
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" name="enabled" checked>
+        {{ t('devices.enabled_label') }}
+      </label>
+      <button type="submit">{{ t('devices.add_button') }}</button>
+    </form>
+    <p class="hint">
+      {{ t('devices.hint_before') }}<strong>{{ t('devices.hint_qr') }}</strong>{{ t('devices.hint_mid') }}
+      <code>device_id</code> / <code>device_token</code>{{ t('devices.hint_after') }}
+      <code id="ws-url-hint">{{ ws_url }}</code>
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="card-header-row">
+      <h2>{{ t('devices.list_title') }}</h2>
+      {% if mappings %}
+      <span class="badge on">{{ t('devices.count_badge', n=mappings|length) }}</span>
+      {% endif %}
+    </div>
+    {% if mappings %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ t('devices.col.number') }}</th>
+            <th>{{ t('devices.col.name') }}</th>
+            <th>{{ t('devices.col.device_id') }}</th>
+            <th>{{ t('devices.col.token') }}</th>
+            <th>{{ t('devices.col.status') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in mappings %}
+          <tr data-id="{{ m.id }}" data-device-id="{{ m.device_id }}" data-endpoint="{{ m.endpoint_number }}" data-name="{{ m.name or '' }}" data-enabled="{{ '1' if m.enabled else '0' }}">
+            <td><strong>{{ m.endpoint_number }}</strong></td>
+            <td>{{ m.name or "—" }}</td>
+            <td><code class="mono-clip">{{ m.device_id }}</code></td>
+            <td><code class="mono-clip">{{ m.device_token }}</code></td>
+            <td>
+              {% if m.enabled %}
+              <span class="badge on">{{ t('devices.status.active') }}</span>
+              {% else %}
+              <span class="badge off">{{ t('devices.status.off') }}</span>
+              {% endif %}
+            </td>
+            <td class="actions-cell">
+              <button type="button" class="secondary action-btn edit-btn" title="{{ t('devices.edit_title') }}" aria-label="{{ t('devices.edit_title') }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                </svg>
+              </button>
+              <button type="button" class="secondary action-btn qr-btn" {% if not m.enabled %}disabled title="{{ t('devices.qr_disabled') }}"{% else %}title="{{ t('devices.qr_title') }}"{% endif %} aria-label="{{ t('devices.qr_title') }}">QR</button>
+              <button type="button" class="danger action-btn delete-btn" title="{{ t('devices.delete_title') }}" aria-label="{{ t('devices.delete_title') }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 6h18"/>
+                  <path d="M8 6V4h8v2"/>
+                  <path d="M10 11v6"/>
+                  <path d="M14 11v6"/>
+                  <path d="M5 6l1 14h12l1-14"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="empty-state">{{ t('devices.empty') }}</p>
+    {% endif %}
+  </div>
+</section>
+
+<section id="tab-server" class="tab-panel hidden" role="tabpanel">
+  <p class="tab-lead">{{ t('server.lead') }}</p>
+
+  <div class="card">
+    <h2>{{ t('server.language_title') }}</h2>
+    <p class="hint card-intro">{{ t('server.language_desc') }}</p>
+    <div class="lang-switch" role="group" aria-label="{{ t('lang.label') }}">
+      <button type="button" class="lang-btn{% if locale_choice == 'system' %} active{% endif %}" data-lang="system">{{ t('lang.system') }}</button>
+      <button type="button" class="lang-btn{% if locale_choice == 'en' %} active{% endif %}" data-lang="en">{{ t('lang.en') }}</button>
+      <button type="button" class="lang-btn{% if locale_choice == 'ru' %} active{% endif %}" data-lang="ru">{{ t('lang.ru') }}</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>{{ t('server.gateway_title') }}</h2>
+    <form id="gateway-form" class="form-grid">
+      <label>
+        {{ t('server.public_url') }}
+        <input name="public_url" type="url" placeholder="https://calltg.c1.uz">
+      </label>
+      <label>
+        {{ t('server.ws_path') }}
+        <input name="ws_device_path" placeholder="/ws/device">
+      </label>
+      <label>
+        {{ t('server.call_hold') }}
+        <input name="call_hold_seconds" type="number" min="5" max="120" required>
+      </label>
+      <label>
+        {{ t('server.reconnect') }}
+        <input name="call_reconnect_seconds" type="number" min="5" max="120" required>
+      </label>
+      <label>
+        {{ t('server.push_relay_url') }}
+        <input name="push_relay_url" type="url" placeholder="https://my.s2g.uz">
+      </label>
+      <label>
+        {{ t('server.push_relay_api_key') }}
+        <input name="push_relay_api_key" type="text" autocomplete="off" maxlength="64" spellcheck="false" placeholder="{{ t('server.push_relay_api_key_ph') }}">
+      </label>
+      <button type="submit">{{ t('server.save') }}</button>
+    </form>
+    <p class="hint" id="gateway-status"></p>
+    <p class="hint">{{ t('server.gateway_hint') }}</p>
+  </div>
+
+  <div class="card">
+    <h2>{{ t('server.sip_title') }}</h2>
+    <form id="sip-form" class="form-grid">
+      <label>
+        Domain
+        <input name="domain" required placeholder="10.18.10.17">
+      </label>
+      <label>
+        Username
+        <input name="username" required placeholder="sip2go">
+      </label>
+      <label>
+        Password
+        <input name="password" type="password" autocomplete="new-password">
+      </label>
+      <label>
+        Registrar
+        <input name="registrar" placeholder="sip:10.18.10.17">
+      </label>
+      <label>
+        Port
+        <input name="port" type="number" min="1" max="65535" required value="5060">
+      </label>
+      <label>
+        Auth mode
+        <select name="auth_mode">
+          <option value="ip">ip</option>
+          <option value="password">password</option>
+        </select>
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" name="sip_register">
+        SIP REGISTER
+      </label>
+      <button type="submit">{{ t('server.save') }}</button>
+    </form>
+    <p class="hint" id="sip-status"></p>
+  </div>
+
+  <div class="card card-muted">
+    <h2>{{ t('server.system_title') }}</h2>
+    <dl class="system-info" id="system-info">
+      <dt>{{ t('server.system_loading') }}</dt><dd></dd>
+    </dl>
+    <p class="hint">{{ t('server.system_hint') }}</p>
+  </div>
+</section>
+
+<section id="tab-app" class="tab-panel hidden" role="tabpanel">
+  <p class="tab-lead">{{ t('app.lead') }}</p>
+
+  <div class="card">
+    <h2>{{ t('app.branding_title') }}</h2>
+    <form id="branding-form" class="form-grid">
+      <label>
+        {{ t('app.org_label') }}
+        <input
+          name="organization_name"
+          maxlength="16"
+          required
+          value="{{ organization_name }}"
+          placeholder="sip2go"
+        >
+      </label>
+      <button type="submit">{{ t('server.save') }}</button>
+    </form>
+    <p class="hint">{{ t('app.branding_hint') }}</p>
+  </div>
+</section>
+
+<div id="delete-modal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card" role="dialog" aria-labelledby="delete-modal-title">
+    <h2 id="delete-modal-title">{{ t('modal.delete.title') }}</h2>
+    <p class="hint" id="delete-modal-text"></p>
+    <p class="qr-warning">{{ t('modal.delete.warning') }}</p>
+    <div class="modal-actions">
+      <button type="button" class="danger" id="delete-confirm-btn">{{ t('modal.delete.confirm') }}</button>
+      <button type="button" class="secondary" id="delete-cancel-btn">{{ t('modal.cancel') }}</button>
+    </div>
+  </div>
+</div>
+
+<div id="edit-modal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card" role="dialog" aria-labelledby="edit-modal-title">
+    <h2 id="edit-modal-title">{{ t('modal.edit.title') }}</h2>
+    <p class="hint" id="edit-modal-subtitle"></p>
+    <form id="edit-form" class="form-grid modal-form">
+      <label>
+        {{ t('devices.endpoint_label') }}
+        <input name="endpoint_number" required inputmode="numeric" pattern="[0-9]+" title="{{ t('devices.endpoint_title') }}">
+      </label>
+      <label>
+        {{ t('devices.name_label') }}
+        <input name="name">
+      </label>
+      <label class="checkbox-label">
+        <input type="checkbox" name="enabled">
+        {{ t('devices.enabled_label') }}
+      </label>
+      <div class="modal-actions">
+        <button type="submit">{{ t('modal.save') }}</button>
+        <button type="button" class="secondary" id="edit-cancel-btn">{{ t('modal.cancel') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="qr-modal" class="modal hidden" aria-hidden="true">
+  <div class="modal-backdrop" data-close="1"></div>
+  <div class="modal-card" role="dialog" aria-labelledby="qr-modal-title">
+    <h2 id="qr-modal-title">{{ t('modal.qr.title') }}</h2>
+    <p class="hint" id="qr-modal-subtitle"></p>
+    <p class="qr-warning">{{ t('modal.qr.warning') }}</p>
+    <div class="qr-wrap">
+      <img id="qr-image" alt="{{ t('modal.qr.alt') }}" width="240" height="240">
+    </div>
+    <label class="qr-copy-label">
+      {{ t('modal.qr.link_label') }}
+      <input id="qr-link" type="text" readonly>
+    </label>
+    <label class="qr-copy-label">
+      {{ t('modal.qr.payload_label') }}
+      <textarea id="qr-payload" readonly rows="3"></textarea>
+    </label>
+    <div class="modal-actions">
+      <button type="button" class="secondary" id="qr-copy-link-btn">{{ t('modal.qr.copy_link') }}</button>
+      <button type="button" class="secondary" id="qr-copy-btn">{{ t('modal.qr.copy') }}</button>
+      <button type="button" class="danger" id="qr-close-btn">{{ t('modal.qr.close') }}</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const I18N = {{ i18n_js_json | safe }};
+
+function tr(key, params = {}) {
+  let text = I18N[key] || key;
+  for (const [name, value] of Object.entries(params)) {
+    text = text.replaceAll(`{${name}}`, String(value));
+  }
+  return text;
+}
+
+function apiError(detail) {
+  if (Array.isArray(detail)) {
+    const msg = detail.map((item) => item.msg || '').join(' ');
+    if (msg.includes('endpoint_digits_only')) {
+      return tr('errors.endpoint_digits_only');
+    }
+    if (msg.includes('push_relay_api_key_invalid')) {
+      return tr('errors.push_relay_api_key_invalid');
+    }
+    return msg;
+  }
+  const map = {
+    'Mapping for this endpoint already exists': tr('errors.endpoint_exists'),
+    'Mapping not found': tr('errors.mapping_not_found'),
+    'Device is disabled': tr('errors.device_disabled'),
+    'Code required': tr('errors.code_required'),
+    'QR code already used': tr('errors.qr_used'),
+    'Device is no longer available': tr('errors.device_unavailable'),
+    'Authentication required': tr('errors.auth_required'),
+    'endpoint_digits_only': tr('errors.endpoint_digits_only'),
+  };
+  return map[detail] || detail;
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function apiFetch(url, options = {}) {
+  return fetch(url, { credentials: 'include', ...options });
+}
+
+function initTabs() {
+  const tabs = document.querySelectorAll('.tab-btn');
+  const panels = document.querySelectorAll('.tab-panel');
+  const valid = ['devices', 'server', 'app'];
+
+  function show(id) {
+    if (!valid.includes(id)) id = 'devices';
+    tabs.forEach((btn) => {
+      const active = btn.dataset.tab === id;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    panels.forEach((panel) => {
+      panel.classList.toggle('hidden', panel.id !== `tab-${id}`);
+    });
+    if (location.hash !== `#${id}`) {
+      history.replaceState(null, '', `#${id}`);
+    }
+  }
+
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => show(btn.dataset.tab));
+  });
+
+  const hash = location.hash.replace('#', '');
+  show(valid.includes(hash) ? hash : 'devices');
+}
+
+initTabs();
+
+document.querySelectorAll('.lang-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const lang = btn.dataset.lang;
+    document.cookie = `sip2go_lang=${lang}; path=/; max-age=31536000; SameSite=Lax`;
+    location.hash = 'server';
+    location.reload();
+  });
+});
+
+document.querySelectorAll('input[name="endpoint_number"]').forEach((input) => {
+  input.addEventListener('input', () => {
+    const digits = input.value.replace(/\D/g, '');
+    if (input.value !== digits) input.value = digits;
+  });
+});
+
+function applyGatewayForm(data) {
+  const form = document.getElementById('gateway-form');
+  form.public_url.value = data.public_url || '';
+  form.ws_device_path.value = data.ws_device_path || '/ws/device';
+  form.call_hold_seconds.value = data.call_hold_seconds;
+  form.call_reconnect_seconds.value = data.call_reconnect_seconds;
+  form.push_relay_url.value = data.push_relay_url || '';
+  form.push_relay_api_key.value = data.push_relay_api_key || '';
+  const pushMode = data.push_mode || 'off';
+  const pushStatus = data.push_enabled
+    ? tr(`js.push_mode_${pushMode}`)
+    : tr('js.push_off');
+  document.getElementById('gateway-status').textContent = tr('js.gateway_status', {
+    ws: data.ws_url,
+    status: pushStatus,
+  });
+  const wsHint = document.getElementById('ws-url-hint');
+  if (wsHint && data.ws_url) wsHint.textContent = data.ws_url;
+}
+
+async function loadGatewayForm() {
+  const res = await apiFetch('/api/settings/gateway');
+  if (!res.ok) return;
+  applyGatewayForm(await res.json());
+}
+
+async function loadSipForm() {
+  const res = await apiFetch('/api/settings/sip');
+  if (!res.ok) return;
+  const data = await res.json();
+  const form = document.getElementById('sip-form');
+  form.domain.value = data.domain || '';
+  form.username.value = data.username || '';
+  form.password.value = data.password || '';
+  form.registrar.value = data.registrar || '';
+  form.port.value = data.port || 5060;
+  form.auth_mode.value = data.auth_mode || 'ip';
+  form.sip_register.checked = !!data.sip_register;
+  document.getElementById('sip-status').textContent = data.source === 'db'
+    ? tr('js.sip_source_db')
+    : tr('js.sip_source_env');
+}
+
+async function loadSystemInfo() {
+  const res = await apiFetch('/api/settings/system');
+  if (!res.ok) return;
+  const data = await res.json();
+  const yes = tr('js.yes');
+  const no = tr('js.no');
+  document.getElementById('system-info').innerHTML = `
+    <dt>${tr('js.system.bind')}</dt><dd><code>${data.web_host}:${data.web_port}</code></dd>
+    <dt>${tr('js.system.database')}</dt><dd><code>${data.database_url}</code></dd>
+    <dt>${tr('js.system.firebase')}</dt><dd><code>${data.firebase_credentials_file || '—'}</code></dd>
+    <dt>${tr('js.system.admin')}</dt><dd><code>${data.admin_username}</code></dd>
+    <dt>${tr('js.system.push_ok')}</dt><dd>${data.push_enabled ? tr(`js.push_mode_${data.push_mode || 'off'}`) : no}</dd>
+  `;
+}
+
+document.getElementById('gateway-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const body = {
+    public_url: String(fd.get('public_url') || '').trim(),
+    ws_device_path: String(fd.get('ws_device_path') || '/ws/device').trim(),
+    call_hold_seconds: Number(fd.get('call_hold_seconds')),
+    call_reconnect_seconds: Number(fd.get('call_reconnect_seconds')),
+    push_relay_url: String(fd.get('push_relay_url') || '').trim(),
+    push_relay_api_key: String(fd.get('push_relay_api_key') || '').trim(),
+  };
+  const res = await apiFetch('/api/settings/gateway', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) {
+    applyGatewayForm(await res.json());
+    toast(tr('toast.gateway_saved'));
+  } else {
+    const err = await res.json();
+    toast(apiError(err.detail) || tr('toast.save_error_gateway'));
+  }
+});
+
+document.getElementById('sip-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const body = {
+    domain: fd.get('domain'),
+    username: fd.get('username'),
+    password: fd.get('password') || '',
+    registrar: fd.get('registrar') || '',
+    port: Number(fd.get('port')),
+    auth_mode: fd.get('auth_mode'),
+    sip_register: fd.get('sip_register') === 'on',
+  };
+  const res = await apiFetch('/api/settings/sip', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) {
+    toast(tr('toast.sip_saved'));
+    await loadSipForm();
+  } else {
+    const err = await res.json();
+    toast(apiError(err.detail) || tr('toast.save_error_sip'));
+  }
+});
+
+loadGatewayForm();
+loadSipForm();
+loadSystemInfo();
+
+document.getElementById('add-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const body = {
+    endpoint_number: fd.get('endpoint_number'),
+    name: fd.get('name') || '',
+    enabled: fd.get('enabled') === 'on',
+  };
+  const res = await apiFetch('/api/mappings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) {
+    location.hash = 'devices';
+    location.reload();
+  } else {
+    const err = await res.json();
+    toast(apiError(err.detail) || tr('toast.save_error'));
+  }
+});
+
+document.getElementById('branding-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const body = {
+    organization_name: String(fd.get('organization_name') || '').trim(),
+  };
+  const res = await apiFetch('/api/settings/branding', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) {
+    toast(tr('toast.branding_saved'));
+    location.hash = 'app';
+    location.reload();
+  } else {
+    const err = await res.json();
+    toast(apiError(err.detail) || tr('toast.save_error_branding'));
+  }
+});
+
+document.querySelectorAll('.delete-btn').forEach((btn) => {
+  btn.addEventListener('click', () => openDeleteModal(btn.closest('tr')));
+});
+
+const deleteModal = document.getElementById('delete-modal');
+const deleteModalText = document.getElementById('delete-modal-text');
+let deleteMappingId = null;
+
+function closeDeleteModal() {
+  deleteModal.classList.add('hidden');
+  deleteModal.setAttribute('aria-hidden', 'true');
+  deleteMappingId = null;
+}
+
+function openDeleteModal(row) {
+  deleteMappingId = row.dataset.id;
+  const endpoint = row.dataset.endpoint;
+  const name = row.dataset.name;
+  deleteModalText.textContent = name
+    ? tr('modal.delete.endpoint_name', { endpoint, name })
+    : tr('modal.delete.endpoint_only', { endpoint });
+  deleteModal.classList.remove('hidden');
+  deleteModal.setAttribute('aria-hidden', 'false');
+}
+
+document.getElementById('delete-confirm-btn').addEventListener('click', async () => {
+  if (!deleteMappingId) return;
+  const res = await apiFetch(`/api/mappings/${deleteMappingId}`, { method: 'DELETE' });
+  if (res.ok) {
+    closeDeleteModal();
+    location.hash = 'devices';
+    location.reload();
+  } else {
+    toast(tr('toast.delete_failed'));
+  }
+});
+
+document.getElementById('delete-cancel-btn').addEventListener('click', closeDeleteModal);
+deleteModal.querySelector('.modal-backdrop').addEventListener('click', closeDeleteModal);
+
+const editModal = document.getElementById('edit-modal');
+const editForm = document.getElementById('edit-form');
+const editSubtitle = document.getElementById('edit-modal-subtitle');
+let editMappingId = null;
+
+function closeEditModal() {
+  editModal.classList.add('hidden');
+  editModal.setAttribute('aria-hidden', 'true');
+  editMappingId = null;
+}
+
+function openEditModal(row) {
+  editMappingId = row.dataset.id;
+  editForm.endpoint_number.value = row.dataset.endpoint;
+  editForm.name.value = row.dataset.name || '';
+  editForm.enabled.checked = row.dataset.enabled === '1';
+  editSubtitle.textContent = tr('modal.edit.device_id', { id: row.dataset.deviceId });
+  editModal.classList.remove('hidden');
+  editModal.setAttribute('aria-hidden', 'false');
+  editForm.endpoint_number.focus();
+}
+
+document.querySelectorAll('.edit-btn').forEach((btn) => {
+  btn.addEventListener('click', () => openEditModal(btn.closest('tr')));
+});
+
+editForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!editMappingId) return;
+  const fd = new FormData(editForm);
+  const body = {
+    endpoint_number: String(fd.get('endpoint_number') || '').trim(),
+    name: String(fd.get('name') || '').trim(),
+    enabled: fd.get('enabled') === 'on',
+  };
+  const res = await apiFetch(`/api/mappings/${editMappingId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (res.ok) {
+    closeEditModal();
+    location.hash = 'devices';
+    location.reload();
+  } else {
+    const err = await res.json();
+    toast(apiError(err.detail) || tr('toast.save_error'));
+  }
+});
+
+document.getElementById('edit-cancel-btn').addEventListener('click', closeEditModal);
+editModal.querySelector('.modal-backdrop').addEventListener('click', closeEditModal);
+
+const qrModal = document.getElementById('qr-modal');
+const qrImage = document.getElementById('qr-image');
+const qrPayload = document.getElementById('qr-payload');
+const qrLink = document.getElementById('qr-link');
+const qrSubtitle = document.getElementById('qr-modal-subtitle');
+
+function closeQrModal() {
+  qrModal.classList.add('hidden');
+  qrModal.setAttribute('aria-hidden', 'true');
+}
+
+function openQrModal(data, endpoint, name) {
+  qrImage.src = `data:image/png;base64,${data.qr_png_base64}`;
+  qrPayload.value = data.qr_payload;
+  qrLink.value = data.setup_url || data.provision_link || '';
+  qrSubtitle.textContent = tr('modal.qr.subtitle', {
+    endpoint,
+    name: name ? tr('modal.qr.subtitle_name', { name }) : '',
+  });
+  qrModal.classList.remove('hidden');
+  qrModal.setAttribute('aria-hidden', 'false');
+}
+
+document.querySelectorAll('.qr-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const row = btn.closest('tr');
+    const id = row.dataset.id;
+    btn.disabled = true;
+    try {
+      const res = await apiFetch(`/api/mappings/${id}/provision-qr`, { method: 'POST' });
+      if (!res.ok) {
+        const err = await res.json();
+        toast(apiError(err.detail) || tr('toast.qr_failed'));
+        return;
+      }
+      const data = await res.json();
+      openQrModal(data, row.dataset.endpoint, row.dataset.name);
+    } catch (e) {
+      toast(tr('toast.network_error'));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+});
+
+document.getElementById('qr-close-btn').addEventListener('click', closeQrModal);
+qrModal.querySelector('.modal-backdrop').addEventListener('click', closeQrModal);
+document.getElementById('qr-copy-link-btn').addEventListener('click', async () => {
+  const text = qrLink.value;
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(tr('toast.link_copied'));
+  } catch (e) {
+    qrLink.select();
+    document.execCommand('copy');
+    toast(tr('toast.link_copied'));
+  }
+});
+document.getElementById('qr-copy-btn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(qrPayload.value);
+    toast(tr('toast.payload_copied'));
+  } catch (e) {
+    qrPayload.select();
+    document.execCommand('copy');
+    toast(tr('toast.payload_copied'));
+  }
+});
+</script>
+{% endblock %}

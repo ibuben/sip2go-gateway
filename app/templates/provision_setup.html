@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sip2go setup</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0e1f2a;
+      color: #e8eef2;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 420px;
+      width: 100%;
+      background: #152532;
+      border: 1px solid #2e4054;
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 12px; }
+    p { color: #8b9dab; line-height: 1.5; margin: 0 0 20px; }
+    a.btn {
+      display: inline-block;
+      background: #2dd4bf;
+      color: #0a1219;
+      text-decoration: none;
+      font-weight: 600;
+      padding: 14px 24px;
+      border-radius: 12px;
+    }
+    .error { color: #ff6b6b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    {% if has_code %}
+    <h1>Open sip2go</h1>
+    <p>Tap the button below to apply server settings in the sip2go app.</p>
+    <a class="btn" id="open-app" href="{{ provision_link }}">Open sip2go</a>
+    <script>
+      (function () {
+        var link = {{ provision_link | tojson }};
+        setTimeout(function () { window.location.href = link; }, 400);
+      })();
+    </script>
+    {% else %}
+    <h1>Invalid link</h1>
+    <p class="error">Setup code is missing. Generate a new QR or link in the SIP2GO configurator.</p>
+    {% endif %}
+  </div>
+</body>
+</html>

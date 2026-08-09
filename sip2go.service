@@ -1,0 +1,22 @@
+[Unit]
+Description=sip2go SIP gateway (WebSocket + Android bridge)
+Documentation=file://@INSTALL_ROOT@/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=@INSTALL_ROOT@
+Environment=PJPROJECT_DIR=/usr/src/pjproject
+EnvironmentFile=-@INSTALL_ROOT@/.env
+ExecStart=@INSTALL_ROOT@/start.sh
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sip2go
+
+[Install]
+WantedBy=multi-user.target
