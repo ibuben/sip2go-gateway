@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections import deque
 from dataclasses import dataclass, field
 
 from fastapi import WebSocket
@@ -7,6 +8,10 @@ from fastapi import WebSocket
 from app.protocol import MsgType, ctrl, pack_audio
 
 logger = logging.getLogger(__name__)
+
+# 8 frames x 20 ms = 160 ms of downlink audio may wait for the socket; older
+# frames are discarded so a stall cannot turn into permanent delay.
+AUDIO_QUEUE_FRAMES = 8
 
 
 @dataclass
@@ -16,6 +21,12 @@ class DeviceSession:
     active_call_id: str | None = None
     outgoing_ringing: bool = False
     _send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    # Downlink audio (SIP -> phone). Bounded: when the TCP path stalls we
+    # drop the oldest frames instead of queueing seconds of stale audio.
+    _audio_queue: deque = field(default_factory=lambda: deque(maxlen=AUDIO_QUEUE_FRAMES))
+    _audio_wakeup: asyncio.Event = field(default_factory=asyncio.Event)
+    _audio_task: asyncio.Task | None = None
+    audio_dropped: int = 0
 
     async def send_control(self, payload: dict) -> None:
         async with self._send_lock:
@@ -24,6 +35,40 @@ class DeviceSession:
     async def send_audio(self, call_id: str, opus_payload: bytes) -> None:
         async with self._send_lock:
             await self.websocket.send_bytes(pack_audio(call_id, opus_payload))
+
+    def enqueue_audio(self, call_id: str, opus_payload: bytes) -> None:
+        """Queue one downlink frame; must run on the event loop thread."""
+        if len(self._audio_queue) == self._audio_queue.maxlen:
+            self.audio_dropped += 1
+            if self.audio_dropped % 50 == 1:
+                logger.info(
+                    "Downlink congested for device %s: dropped %d stale audio frames",
+                    self.device_id[:8],
+                    self.audio_dropped,
+                )
+        self._audio_queue.append((call_id, opus_payload))
+        self._audio_wakeup.set()
+        if self._audio_task is None or self._audio_task.done():
+            self._audio_task = asyncio.create_task(self._audio_sender())
+
+    async def _audio_sender(self) -> None:
+        try:
+            while True:
+                if not self._audio_queue:
+                    self._audio_wakeup.clear()
+                    await self._audio_wakeup.wait()
+                    continue
+                call_id, payload = self._audio_queue.popleft()
+                await self.send_audio(call_id, payload)
+        except Exception:
+            # Socket closed; the WebSocket handler takes care of cleanup.
+            logger.debug("Audio sender stopped for %s", self.device_id[:8], exc_info=True)
+
+    def stop_audio(self) -> None:
+        self._audio_queue.clear()
+        if self._audio_task and not self._audio_task.done():
+            self._audio_task.cancel()
+        self._audio_task = None
 
 
 class DeviceManager:
@@ -45,6 +90,7 @@ class DeviceManager:
     def register(self, device_id: str, websocket: WebSocket) -> DeviceSession:
         if device_id in self._sessions:
             logger.info("Replacing existing connection for device %s", device_id)
+            self._sessions[device_id].stop_audio()
         session = DeviceSession(device_id=device_id, websocket=websocket)
         self._sessions[device_id] = session
         self._online_event(device_id).set()
@@ -53,7 +99,7 @@ class DeviceManager:
 
     def unregister(self, device_id: str) -> None:
         if device_id in self._sessions:
-            del self._sessions[device_id]
+            self._sessions.pop(device_id).stop_audio()
             self._online_events[device_id] = asyncio.Event()
             logger.info("Device disconnected: %s", device_id)
 
@@ -210,7 +256,9 @@ class DeviceManager:
         session = self.get(device_id)
         if not session or session.active_call_id != call_id:
             return
-        self._schedule(session.send_audio(call_id, opus))
+        if not self._loop:
+            return
+        self._loop.call_soon_threadsafe(session.enqueue_audio, call_id, opus)
 
 
 device_manager = DeviceManager()

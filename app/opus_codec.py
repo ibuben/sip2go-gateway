@@ -44,6 +44,12 @@ class OpusCodec:
             raise RuntimeError("Opus decoder is not available")
         return self._decoder.decode(packet, self.frame_samples)
 
+    def conceal(self) -> bytes:
+        """One frame of Opus packet-loss concealment (empty packet = PLC)."""
+        if not self._decoder:
+            raise RuntimeError("Opus decoder is not available")
+        return self._decoder.decode(b"", self.frame_samples)
+
     @staticmethod
     def pcm_from_frame_buf(frame_buf) -> bytes:
         """Extract PCM bytes from PJSIP MediaFrame.buf (ByteVector)."""
