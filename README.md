@@ -49,6 +49,86 @@ systemctl status sip2go
 journalctl -u sip2go -f
 ```
 
+## Updating
+
+Settings (`.env`), the database (`data/`), `venv/` and
+`firebase-service-account.json` are not in git, so updating leaves them alone.
+The commands assume `/opt/sip2go` is a git clone of this repository.
+
+1. Back up (for rollback):
+
+   ```bash
+   tar czf /root/sip2go-backup-$(date +%F).tgz -C /opt sip2go --exclude=sip2go/venv
+   ```
+
+2. Make sure nobody edited code on the server — `git status` should be clean
+   (otherwise keep the edits with `git stash`):
+
+   ```bash
+   cd /opt/sip2go && git status
+   ```
+
+3. Pull the update:
+
+   ```bash
+   cd /opt/sip2go && git pull --ff-only
+   ```
+
+   To install a specific branch (e.g. to test it before merging):
+
+   ```bash
+   cd /opt/sip2go && git fetch origin BRANCH && git checkout -B BRANCH FETCH_HEAD
+   ```
+
+4. Update dependencies — always safe; a no-op if `requirements.txt` did not
+   change (the built pjsua2 is not touched):
+
+   ```bash
+   cd /opt/sip2go && ./venv/bin/pip install -r requirements.txt
+   ```
+
+5. If the update changed `sip2go.service`, reinstall the unit:
+
+   ```bash
+   sudo bash /opt/sip2go/scripts/install-service.sh
+   ```
+
+6. Restart and check:
+
+   ```bash
+   systemctl restart sip2go
+   journalctl -u sip2go -n 50 | grep -i "version\|error\|traceback"
+   ```
+
+   The log should show `SIP2GO version …`; the same version is in the Web UI
+   footer and at `/api/version`. **modified** means the code on the server
+   differs from the commit.
+
+A restart drops active calls; the apps reconnect on their own — update at a
+quiet time.
+
+**Rollback** — go back to the previous commit or branch and restart:
+
+```bash
+cd /opt/sip2go && git log --oneline -5
+```
+
+```bash
+cd /opt/sip2go && git checkout PREVIOUS_COMMIT && systemctl restart sip2go
+```
+
+**Install without git** (files copied by hand): download the branch archive
+and unpack it over the install — `.env`, `data/` and `venv/` are not in the
+archive and are not overwritten. Then steps 4–6.
+
+```bash
+curl -L -o /tmp/sip2go.tgz https://github.com/ibuben/sip2go-gateway/archive/refs/heads/main.tar.gz
+```
+
+```bash
+tar xzf /tmp/sip2go.tgz -C /opt/sip2go --strip-components=1
+```
+
 ## Configuration
 
 Most settings are managed in the **Web UI** (Basic Auth from `.env`: `ADMIN_USERNAME` / `ADMIN_PASSWORD`).
