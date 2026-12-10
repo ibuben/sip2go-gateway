@@ -3,6 +3,7 @@
   "header.subtitle": "SIP-сервер → мобильный шлюз (TLS + Opus)",
   "footer.source": "Исходный код",
   "footer.license": "AGPL-3.0",
+  "footer.version": "Версия",
   "lang.label": "Язык",
   "lang.system": "По умолчанию",
   "lang.en": "English",

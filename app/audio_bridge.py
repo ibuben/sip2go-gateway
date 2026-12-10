@@ -1,8 +1,6 @@
 import logging
-import threading
-from collections import deque
-
 from app.device_manager import device_manager
+from app.jitter_buffer import AdaptiveJitterBuffer
 from app.opus_codec import OpusCodec
 
 logger = logging.getLogger(__name__)
@@ -29,8 +27,16 @@ if PJSUA2_AVAILABLE:
             self.call_id = call_id
             self.device_id = device_id
             self.codec = OpusCodec(SAMPLE_RATE, FRAME_MS)
-            self._playback: deque[bytes] = deque(maxlen=50)
-            self._lock = threading.Lock()
+            # Uplink (phone -> SIP): adaptive jitter buffer instead of a 1 s
+            # FIFO, so bursts after TCP stalls are drained instead of adding
+            # permanent delay.
+            self._jitter = AdaptiveJitterBuffer(
+                decode=self.codec.decode,
+                conceal=self.codec.conceal,
+                frame_ms=FRAME_MS,
+                sample_rate=SAMPLE_RATE,
+                name=f"uplink-{call_id[:8]}",
+            )
             self._call_audio: pj.AudioMedia | None = None
             self._held = False
 
@@ -49,13 +55,7 @@ if PJSUA2_AVAILABLE:
                 return
             if not opus_packet:
                 return
-            try:
-                pcm = self.codec.decode(opus_packet)
-            except Exception:
-                logger.exception("Opus decode failed for call %s", self.call_id)
-                return
-            with self._lock:
-                self._playback.append(pcm)
+            self._jitter.push(opus_packet)
             if not getattr(self, "_uplink_logged", False):
                 self._uplink_logged = True
                 logger.info("Device uplink audio active for call %s", self.call_id)
@@ -75,12 +75,11 @@ if PJSUA2_AVAILABLE:
                 logger.exception("Opus encode failed for call %s", self.call_id)
 
         def onFrameRequested(self, frame) -> None:
-            silent = b"\x00" * self.codec.frame_bytes
-            with self._lock:
-                pcm = self._playback.popleft() if self._playback else silent
-            if len(pcm) < self.codec.frame_bytes:
-                pcm = pcm + b"\x00" * (self.codec.frame_bytes - len(pcm))
-            OpusCodec.fill_frame_buf(frame, pcm[: self.codec.frame_bytes])
+            if self._held or not self.codec.available:
+                pcm = b"\x00" * self.codec.frame_bytes
+            else:
+                pcm = self._jitter.pop()
+            OpusCodec.fill_frame_buf(frame, pcm)
             frame.type = pj.PJMEDIA_FRAME_TYPE_AUDIO
 
         def disconnect_call_audio(self) -> None:
@@ -148,5 +147,4 @@ def set_bridge_hold(call_id: str, held: bool) -> None:
         return
     bridge._held = held
     if held:
-        with bridge._lock:
-            bridge._playback.clear()
+        bridge._jitter.clear()

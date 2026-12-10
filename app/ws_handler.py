@@ -13,6 +13,7 @@ from app.models import EndpointMapping, get_organization_name
 from app.protocol import MsgType, ctrl, unpack_audio
 from app.audio_bridge import push_device_audio
 from app.reconnect_grace import reconnect_grace
+from app.socket_tuning import tune_websocket
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -35,6 +36,7 @@ async def _verify_device(device_id: str, token: str) -> bool:
 @router.websocket(settings.ws_device_path)
 async def device_ws(websocket: WebSocket) -> None:
     await websocket.accept()
+    tune_websocket(websocket)
     session = None
     device_id = ""
 
