@@ -18,12 +18,14 @@ from app.gateway_settings import get as gateway_get
 from app.database import SessionLocal, get_db
 from app.models import EndpointMapping, get_organization_name, ProvisionCode
 from app.schemas import ProvisionClaimIn, ProvisionClaimOut, ProvisionQrOut
+from app.version import version_string
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 web_router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+templates.env.globals["app_version"] = version_string()
 
 
 def _utcnow() -> datetime:

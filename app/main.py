@@ -21,6 +21,7 @@ from app.routers import branding, device, mappings, provision, settings as setti
 from app.sip_service import SipService
 from app import sip_service as sip_mod
 from app.ws_handler import router as ws_router
+from app.version import version_info, version_string
 
 logging.basicConfig(
     level=logging.INFO,
@@ -180,6 +181,7 @@ async def lifespan(app: FastAPI):
     sip_mod.sip_service.start()
 
     ws_url = gateway_get().public_ws_url()
+    logger.info("SIP2GO version %s", version_string())
     logger.info("SIP2GO started on http://%s:%s", settings.web_host, settings.web_port)
     logger.info("Device WebSocket: %s (TLS via reverse proxy)", ws_url)
     if push_service.enabled:
@@ -211,4 +213,9 @@ app.include_router(device.router, prefix="/api/device", tags=["device"])
 app.include_router(mappings.web_router, tags=["web"])
 app.include_router(provision.web_router, tags=["web"])
 app.include_router(ws_router, tags=["websocket"])
+
+
+@app.get("/api/version", tags=["system"])
+async def get_version() -> dict[str, str]:
+    return version_info()
 app.mount("/static", StaticFiles(directory="app/static"), name="static")

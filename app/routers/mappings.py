@@ -12,10 +12,12 @@ from app.gateway_settings import get as gateway_get
 from app.models import EndpointMapping, get_organization_name, new_device_credentials
 from app.schemas import MappingCreate, MappingOut, MappingUpdate, ProvisionQrOut
 from app.routers.provision import create_provision_code
+from app.version import version_string
 
 router = APIRouter()
 web_router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+templates.env.globals["app_version"] = version_string()
 
 
 @web_router.get("/", response_class=HTMLResponse)

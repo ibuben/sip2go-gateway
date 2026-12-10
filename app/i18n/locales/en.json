@@ -3,6 +3,7 @@
   "header.subtitle": "SIP server → mobile gateway (TLS + Opus)",
   "footer.source": "Source code",
   "footer.license": "AGPL-3.0",
+  "footer.version": "Version",
   "lang.label": "Language",
   "lang.system": "Default",
   "lang.en": "English",
